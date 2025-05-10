@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>YoYoChat</title>
+    <!-- https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP -->
+    <meta axios-equiv="Content-Security-Policy"
+          content="
+        default-src 'self';
+        script-src 'self' https://cdn.jsdelivr.net;
+        style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+        font-src https://fonts.gstatic.com;
+        img-src 'self' https://chat-demo-bucked.oss-cn-beijing.aliyuncs.com;
+        connect-src 'self' wss:;
+        frame-src 'none';
+        object-src 'none';
+      ">
+    <link rel="stylesheet" href="src/assets/base.css" />    <style>
+      html,body{
+        margin: 0;
+        padding: 0;
+        /*font-family: fangsong;*/
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
