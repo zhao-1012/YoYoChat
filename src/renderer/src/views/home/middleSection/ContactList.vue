@@ -1,8 +1,9 @@
 <script setup>
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowRight, Close, Loading } from '@element-plus/icons-vue'
 import { onMounted, ref } from 'vue'
 import contactApi from '../../../apis/contactGroup'
+import { debounce } from 'lodash'
 defineProps({
   contacts: Array
 })
@@ -127,15 +128,8 @@ const addOrUpdateContactGroupBtn = async () => {
       return
     }
     // 更新分组列表
-    const contactGroupList = await contactApi.getContactGroupByUserId()
-    if (contactGroupList.code !== 200) {
-      ElMessage.error(contactGroupList.message || '联系人分组列表更新失败')
-      return
-    }
-    // 更新分组列表数据
-    dialogData.value.searchBox = ''
-    dialogData.value.originalData = contactGroupList.data
-    dialogData.value.data = contactGroupList.data
+    const contactGroupList = await updateContactGroupList()
+    if (!contactGroupList) return
 
     // 所有步骤成功后，关闭对话框并提示
     ElMessage.success(addOrUpdateContactGroupDialog.value.isEdit ? '更新成功' : '添加成功')
@@ -146,6 +140,61 @@ const addOrUpdateContactGroupBtn = async () => {
     addOrUpdateContactGroupDialog.value.isLoading = false
   }
 }
+
+const deleteBtnLoading = ref(false)
+// 删除联系人分组按钮点击事件
+const deleteContactGroupBtn = debounce((item) => {
+  ElMessageBox.confirm(`是否确认删除分组 "${item.name}"？`, {
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    type: 'warning',
+    buttonSize: 'small',
+    customStyle:
+      'background: linear-gradient(-20deg, rgb(233, 222, 250) 0%, rgb(251, 252, 219) 100%);',
+    roundButton: true
+  })
+    .then(async () => {
+      deleteBtnLoading.value = true
+      try {
+        const res = await contactApi.deleteContactGroup(item.id)
+        if (res.code !== 200) {
+          ElMessage.error(res.message || '删除失败，请稍后再试')
+          return
+        }
+        // 更新群组列表
+        const contactGroupList = await updateContactGroupList()
+        if (!contactGroupList) return
+        ElMessage.success(`分组"${item.name}"已删除`)
+      } catch (error) {
+        console.log(error)
+        ElMessage.error('系统异常，请稍后再试')
+      } finally {
+        deleteBtnLoading.value = false
+      }
+    })
+    .catch(() => {
+      ElMessage.info('操作已取消')
+    })
+}, 300)
+
+const updateContactGroupList = async () => {
+  try {
+    const res = await contactApi.getContactGroupByUserId()
+    if (res.code !== 200) {
+      ElMessage.error(res.message || '分组列表更新失败，请稍后刷新')
+      return null
+    }
+    dialogData.value.searchBox = ''
+    dialogData.value.originalData = res.data
+    dialogData.value.data = res.data
+    return res.data
+  } catch (error) {
+    ElMessage.error('系统异常，请稍后再试')
+    console.error(error)
+    return null
+  }
+}
+
 
 // 设置分组为默认分组
 const setDefaultLoading = ref(false)
@@ -186,7 +235,7 @@ const fuzzyQueriesContactGroup = () => {
     return
   }
   // 从原始数据中进行匹配查询
-  dialogData.value.data = dialogData.value.originalData.filter(item =>
+  dialogData.value.data = dialogData.value.originalData.filter((item) =>
     item.name.toLowerCase().includes(keyword)
   )
 }
@@ -343,7 +392,6 @@ const truncateText = (text, maxLength = 15) => {
             </div>
           </div>
         </div>
-
       </el-scrollbar>
     </div>
 
@@ -439,14 +487,14 @@ const truncateText = (text, maxLength = 15) => {
                     >编辑</el-button
                   >
                   <el-button
-                    v-if="dialogData.originalData.length === 1"
-                    disabled
                     size="small"
                     type="danger"
+                    :disabled="dialogData.originalData.length === 1 || item.isDefault === 1"
                     round
+                    :loading="deleteBtnLoading"
+                    @click="deleteContactGroupBtn(item)"
                     >删除</el-button
                   >
-                  <el-button v-else size="small" type="danger" round>删除</el-button>
                 </div>
               </div>
             </el-scrollbar>

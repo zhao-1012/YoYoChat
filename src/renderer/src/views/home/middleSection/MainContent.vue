@@ -203,41 +203,6 @@ const contactList = ref([
   }
 ])
 
-const groupList = ref([
-  {
-    id: 1,
-    title: '我创建的群聊',
-    isShow: false,
-    group: [
-      { id: 1, groupName: '创建的群1', groupAvatar: 'https://i.pravatar.cc/150?img=5' },
-      { id: 2, groupName: '创建的群2', groupAvatar: 'https://i.pravatar.cc/150?img=6' }
-    ]
-  },
-  { id: 2,
-    title: '我管理的群聊',
-    isShow: false,
-    group: [
-      { id: 3, groupName: '管理的群1', groupAvatar: 'https://i.pravatar.cc/150?img=7' },
-      { id: 4, groupName: '管理的群2', groupAvatar: 'https://i.pravatar.cc/150?img=8' },
-      { id: 5, groupName: '管理的群3', groupAvatar: 'https://i.pravatar.cc/150?img=5' },
-      { id: 6, groupName: '管理的群4', groupAvatar: 'https://i.pravatar.cc/150?img=6' }
-    ]
-  },
-  {
-    id: 3,
-    title: '我加入的群聊',
-    isShow: false,
-    group: [
-      { id: 7, groupName: '加入的群1', groupAvatar: 'https://i.pravatar.cc/150?img=7' },
-      { id: 8, groupName: '加入的群2', groupAvatar: 'https://i.pravatar.cc/150?img=8' },
-      { id: 9, groupName: '加入的群3', groupAvatar: 'https://i.pravatar.cc/150?img=5' },
-      { id: 10, groupName: '加入的群4', groupAvatar: 'https://i.pravatar.cc/150?img=6' },
-      { id: 11, groupName: '加入的群5', groupAvatar: 'https://i.pravatar.cc/150?img=7' },
-      { id: 12, groupName: '加入的群6', groupAvatar: 'https://i.pravatar.cc/150?img=8' }
-    ]
-  }
-])
-
 const selectItem = (item) => {
   emit('selectItem', item)
 }

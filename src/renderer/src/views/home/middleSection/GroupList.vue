@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { ArrowRight } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import groupApi from '../../../apis/groupInfo'
+import { truncateText } from '../../../utils/userUtils'
 
 defineProps({
   groups: Array
@@ -15,6 +16,7 @@ const foldingPanelData = ref([
   { id: 3, title: '我加入的群组', isShow: false, groups: [] }
 ])
 
+// 打开折叠区显示群组列表
 const openFoldingPanel = (data) => {
   data.isShow = !data.isShow
   console.log(data)
@@ -41,14 +43,11 @@ const getMyGroupData = async () => {
   }
 }
 
+// 群组通知
 const labelClick = (label) => {
   ElMessage.success(label + '标签被点击了')
 }
 
-// 打开折叠区显示群组列表
-const openContent = (content) => {
-  content.isShow = !content.isShow
-}
 </script>
 <!-- 群组列表组件 -->
 <template>
@@ -106,7 +105,7 @@ const openContent = (content) => {
                   <img :src="group.avatarUrl" alt="" />
                 </div>
                 <div class="group-name">
-                  <span class="group-name"> {{ group.groupName }} </span>
+                  <span class="group-name"> {{ truncateText(group.groupName, 10) }} </span>
                 </div>
               </div>
             </div>

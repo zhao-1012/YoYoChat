@@ -96,3 +96,11 @@ export function parseArea(provinceCode, cityCode, districtCode) {
     district: codeToText[districtCode] || ''
   }
 }
+
+// 文字内容截断
+export function truncateText(text, maxLength) {
+  if (text.length > maxLength) {
+    return text.slice(0, maxLength) + '...'
+  }
+  return text
+}

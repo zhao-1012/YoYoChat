@@ -6,13 +6,10 @@ export default {
    * 获取用户联系人分组
    * @returns {*}
    */
-  getContactGroupByUserId(name) {
+  getContactGroupByUserId() {
     return request({
       url: `/user/contactGroup`,
-      method: 'get',
-      params: {
-        name: name
-      }
+      method: 'get'
     })
   },
 
