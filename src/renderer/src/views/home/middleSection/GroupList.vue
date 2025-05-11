@@ -2,21 +2,50 @@
 import { onMounted, ref } from 'vue'
 import { ArrowRight } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import groupApi from '../../../apis/groupInfo'
 
 defineProps({
   groups: Array
 })
 const emit = defineEmits(['selectItem'])
 
+const foldingPanelData = ref([
+  { id: 1, title: '我创建的群组', isShow: false, groups: [] },
+  { id: 2, title: '我管理的群组', isShow: false, groups: [] },
+  { id: 3, title: '我加入的群组', isShow: false, groups: [] }
+])
+
+const openFoldingPanel = (data) => {
+  data.isShow = !data.isShow
+  console.log(data)
+}
 onMounted(() => {
+  getMyGroupData()
   console.log('群组组件加载完毕')
 })
+
+const getMyGroupData = async () => {
+  try {
+    const res = await groupApi.getMyGroupList()
+    if (res.code !== 200) {
+      ElMessage.error('获取群组数据失败，请稍后重试')
+      return
+    }
+    const { myCreateGroup, myManageGroup, myJoinGroup } = res.data
+    foldingPanelData.value[0].groups = myCreateGroup
+    foldingPanelData.value[1].groups = myManageGroup
+    foldingPanelData.value[2].groups = myJoinGroup
+  } catch (error) {
+    console.error('获取群组列表失败:', error)
+    ElMessage.error('获取群组列表失败，请稍后重试')
+  }
+}
 
 const labelClick = (label) => {
   ElMessage.success(label + '标签被点击了')
 }
 
-// 打开折叠区
+// 打开折叠区显示群组列表
 const openContent = (content) => {
   content.isShow = !content.isShow
 }
@@ -42,10 +71,11 @@ const openContent = (content) => {
 
         <!-- 群组列表 -->
         <div class="group-list">
+
           <!-- 群组折叠面板 -->
-          <div v-for="item in groups" :key="item.id" class="group-folding-panel">
+          <div v-for="item in foldingPanelData" :key="item.id" class="group-folding-panel">
             <!-- 标题 -->
-            <div class="folding-panel-title" @click="openContent(item)">
+            <div class="folding-panel-title" @click="openFoldingPanel(item)">
               <div class="icon" :class="{ 'content-rotation': item.isShow }">
                 <el-icon>
                   <ArrowRight />
@@ -55,7 +85,7 @@ const openContent = (content) => {
                 <span>{{ item.title }}</span>
               </div>
               <div class="count">
-                <span>{{ item.group.length }}</span>
+                <span>{{ item.groups.length }}</span>
               </div>
             </div>
 
@@ -63,20 +93,20 @@ const openContent = (content) => {
             <div
               class="folding-panel-content"
               :style="{
-                height: item.isShow ? item.group.length * 60 + 'px' : '0'
+                height: item.isShow ? item.groups.length * 60 + 'px' : '0'
               }"
             >
               <div
-                v-for="i in item.group"
-                :key="i.id"
+                v-for="group in item.groups"
+                :key="group.groupId"
                 class="group-item"
-                @click="$emit('selectItem', i)"
+                @click="$emit('selectItem', group)"
               >
                 <div class="group-avatar">
-                  <img :src="i.groupAvatar" alt="" />
+                  <img :src="group.avatarUrl" alt="" />
                 </div>
                 <div class="group-name">
-                  <span class="group-name"> {{ i.groupName }} </span>
+                  <span class="group-name"> {{ group.groupName }} </span>
                 </div>
               </div>
             </div>

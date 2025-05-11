@@ -4,11 +4,16 @@ import Sidebar from './leftSection/Sidebar.vue'
 import MainContent from './middleSection/MainContent.vue'
 import DetailPanel from './rightSection/DetailPanel.vue'
 import Navbar from '../components/Navbar.vue'
+import { userAuthStore } from "../../store/auth"
+import { connectWebSocket } from '../../utils/socket'
 
 const container = ref(null)
 
 onMounted(() => {
-  console.log('首页面组件加载完毕')
+  console.log('首页面组件加载完毕，连接websocket')
+  // 连接到websocket
+  const token = userAuthStore().accessToken
+  connectWebSocket(token)
   const rect = container.value?.getBoundingClientRect()
   if (rect) {
     const width = Math.ceil(rect.width)

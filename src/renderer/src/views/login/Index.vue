@@ -97,7 +97,6 @@ const submitForm = () => {
     try {
       loading.value = true
       const res = await api.login(form.email, form.password)
-      console.log(res)
 
       if (res.code !== 200) {
         ElMessage.error(res.message || '登录失败')

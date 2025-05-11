@@ -2,10 +2,12 @@
 import { ref } from 'vue'
 import { Close, Plus, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import userApi from '../../../apis/user'
 
 // 双向绑定的内容，暴露出去
 const modelValue = defineModel()
 
+const addBtn = ref(false)
 const addUserOrGroupDialog = ref({
   // 是否显示
   isShow: false,
@@ -19,6 +21,7 @@ const addUserOrGroupDialog = ref({
   displayedData: {}
 })
 const openAddUserOrGroupDialog = () => {
+  addBtn.value = false
   addUserOrGroupDialog.value = {
     isShow: true,
     isLoading: false,
@@ -27,8 +30,11 @@ const openAddUserOrGroupDialog = () => {
     displayedData: {}
   }
 }
-const searchBtnClick = () => {
-  ElMessage.success("搜索：" + addUserOrGroupDialog.value.inputData)
+const searchBtnClick = async () => {
+  addUserOrGroupDialog.value.isLoading = true
+
+  const res = userApi.getUserBasicInfoByEmail(addUserOrGroupDialog.value.inputData)
+
 }
 
 </script>
@@ -45,8 +51,16 @@ const searchBtnClick = () => {
       clearable
     />
     <!-- 添加按钮 -->
-    <div class="open-dialog-button" @click="openAddUserOrGroupDialog">
+    <div class="open-add-pop-up-box" @click="addBtn = !addBtn">
       <el-icon :size="10"><Plus /></el-icon>
+    </div>
+    <div v-if="addBtn" class="add-pop-up-box">
+      <div @click="openAddUserOrGroupDialog">
+        添加群聊/用户
+      </div>
+      <div>
+        创建群聊
+      </div>
     </div>
 
     <!-- 添加用户或者联系人对话框 -->
@@ -76,31 +90,27 @@ const searchBtnClick = () => {
             size="small"
             style="width: 350px"
             v-model="addUserOrGroupDialog.inputData"
+            placeholder="请输入用户邮箱或群组ID"
             clearable
           />
-          <el-button size="small" type="primary" round @click="searchBtnClick">搜索</el-button>
-
+          <el-button
+            size="small"
+            type="primary"
+            :loading="addUserOrGroupDialog.isLoading"
+            round
+            @click="searchBtnClick"
+            >搜索</el-button
+          >
         </div>
 
-        <!-- 标签 -->
-        <div class="label-section">
-          <el-tabs :model-value="0">
-            <el-tab-pane label="用户" :name="0">
-              <div class="user-data" style="height: 390px">
-                <el-scrollbar height="390px">
-                  <div v-for="i in 10" :key="i" style="height: 60px">
-                    {{i}}
-                  </div>
-                </el-scrollbar>
-                用户
-              </div>
-            </el-tab-pane>
-            <el-tab-pane label="群组" :name="1" style="height: 390px">
-              <div class="group-data">
-                群组
-              </div>
-            </el-tab-pane>
-          </el-tabs>
+        <!-- 搜索结果 -->
+        <div class="search-result-box">
+          <div class="user">
+            用户查询结果
+          </div>
+          <div class="group">
+            群组查询结果
+          </div>
         </div>
 
       </div>
@@ -117,6 +127,7 @@ const searchBtnClick = () => {
   margin: 0 auto;
   display: flex;
   align-items: center;
+  position: relative;
 }
 
 .search-box {
@@ -126,10 +137,9 @@ const searchBtnClick = () => {
 .el-input__wrapper {
   background: none;
 }
-.open-dialog-button {
+.open-add-pop-up-box {
   width: 26px;
   height: 26px;
-  /* background: #F0F2F5;*/
   margin-left: 8px;
   box-shadow: 0 0 0 1px #dcdfe6;
   border-radius: 6px;
@@ -137,14 +147,38 @@ const searchBtnClick = () => {
   text-align: center;
   transition: box-shadow 0.2s ease;
 }
-.open-dialog-button:hover {
+.open-add-pop-up-box:hover {
   box-shadow: 0 0 0 1px #c0c4cc;
-  /*background: #EBEDF0;*/
+}
+
+/*添加用户、群组，创建群组弹出框*/
+.add-pop-up-box {
+  width: 110px;
+  height: 60px;
+  font-size: 12px;
+  color: #303133;
+  position: absolute;
+  top: 40px;
+  right: -70px;
+  z-index: 9999;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+}
+.add-pop-up-box div {
+  height: 30px;
+  line-height: 30px;
+  text-align: left;
+  padding: 0 0 0 10px;
+  cursor: pointer;
+}
+.add-pop-up-box div:hover {
+  background: #f5f5f5;
 }
 
 /* 添加联系人或者群聊 dialog */
 :deep(.add-user-or-group-dialog) {
-  border-radius: 6px;
+  border-radius: 10px;
   background: linear-gradient(-20deg, rgb(233, 222, 250) 0%, rgb(251, 252, 219) 100%);
   padding: 0;
 
@@ -171,28 +205,23 @@ const searchBtnClick = () => {
   text-align: center;
   cursor: pointer;
   transition: background 0.3s ease;
-  border-top-right-radius: 6px;
+  border-top-right-radius: 10px;
 }
 .custom-dialog-header .close-btn:hover {
   background: rgba(255, 255, 255, 0.4);
 }
 
 .custom-dialog-body .search-input-box {
-  width: 650px;
   height: 25px;
   display: flex;
   justify-content: space-between;
   margin: 0 auto;
-  padding: 20px 0 0 0;
+  padding: 25px 25px 19px 25px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.8);
 }
 
 .custom-dialog-body {
   height: 490px;
 }
 
-.custom-dialog-body .label-section {
-  width: 650px;
-  height: 445px;
-  margin: 0 auto;
-}
 </style>

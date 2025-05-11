@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { userAuthStore } from "../../../store/auth";
 import { Loading } from '@element-plus/icons-vue'
 
@@ -10,6 +10,30 @@ const user = userAuthStore()
 onMounted(() => {
   console.log('右侧组件加载完毕')
 })
+
+watch(
+  () => [props.item, props.viewType],
+  ([newItem, newViewType]) => {
+    console.log('item changed:', newItem)
+    console.log('viewType changed:', newViewType)
+    if (newItem && newViewType === 'message') {
+      console.log('加载聊天记录')
+    } else if (newViewType === 'contact') {
+      console.log('加载联系人详情')
+    } else if (newViewType === 'group') {
+      console.log('加载群聊详情')
+    }
+  },
+  { immediate: true }
+)
+
+const contact = ref({
+  nickName: '雨',
+  remarkName: '张三',
+  avatarUrl:
+    'https://chat-demo-bucked.oss-cn-beijing.aliyuncs.com/2025/05/03/556e10e3e68948208b54b39854be18b6.png'
+})
+console.log(props.item)
 
 // 模拟当前用户头像
 const allChats = {
@@ -44,7 +68,22 @@ const chatMessages = computed(() => {
   <div class="detail-panel">
     <!-- 聊天消息 -->
     <template v-if="viewType === 'message' && item">
-      <h3 class="chat-title">与 {{ item.name }} 的聊天</h3>
+      <div class="chat-container">
+        <div class="chat-title">
+          <span v-if="contact.remarkName === null && contact.remarkName === ''">{{
+            contact.nickName
+          }}</span>
+          <span v-else>{{ contact.remarkName }}（ {{ contact.nickName }}）</span>
+        </div>
+        <div class="chat-box">消息展示区</div>
+        <div class="chat-message">
+          发送消息区域
+          <div class="other-functions"></div>
+          <div class="message-input-box"></div>
+          <div class="send-message-btn"></div>
+        </div>
+      </div>
+      <!--      <h3 class="chat-title">与 {{ item.name }} 的聊天</h3>
       <div class="chat-box">
         <div
           v-for="(msg, index) in chatMessages"
@@ -63,7 +102,7 @@ const chatMessages = computed(() => {
             class="avatar"
           />
         </div>
-      </div>
+      </div>-->
     </template>
 
     <!-- 联系人信息 -->
@@ -83,34 +122,38 @@ const chatMessages = computed(() => {
     </template>
 
     <template v-else>
-      <p>请选择一个聊天或联系人</p>
-<!--      <div v-loading="true"></div>-->
+      <!-- 默认显示logo -->
+      <div class="logo-img">
+        <img width="200px" src="../../../assets/Logo-touming.png" />
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
 .detail-panel {
-  width: 300px;
-  padding: 20px;
+  width: 638px;
   border-left: 1px solid #dcdfe6;
-  overflow-y: auto;
+}
+.logo-img {
+  height: 625px;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
+  align-items: center;
 }
 .chat-title {
-  margin-bottom: 10px;
+  height: 39px;
+  font-size: 16px;
+  line-height: 39px;
+  padding: 0 0 0 15px;
+  border-bottom: 1px solid #dcdfe6;
 }
 .chat-box {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  height: 374px;
+  border-bottom: 1px solid #dcdfe6;
 }
 .chat-message {
-  display: flex;
-  align-items: flex-start;
-  max-width: 100%;
+  height: 210px;
 }
 .chat-message.from-other {
   flex-direction: row;

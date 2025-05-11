@@ -16,8 +16,7 @@ const a = ref({
   type: 'message'
 })
 const labelClick = (i) => {
-  console.log(i)
-  ElMessage.success(i)
+
 }
 const avatar = ref('https://chat-demo-bucked.oss-cn-beijing.aliyuncs.com/2025/05/03/556e10e3e68948208b54b39854be18b6.png')
 </script>
