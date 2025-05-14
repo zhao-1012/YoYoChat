@@ -11,20 +11,5 @@ export default {
     })
   },
 
-  /**
-   * 根据Email获取用户基本信息
-   * @param content 用户邮箱或者群组id
-   * @returns {*}
-   */
-  getUserBasicInfoByEmail(content) {
-    return request({
-      url: `/user/search/getUserOrGroup`,
-      method: 'get',
-      params: {
-        email: content
-      }
-    })
-  },
-
 
 }

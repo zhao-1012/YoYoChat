@@ -21,6 +21,7 @@ watch(
     } else if (newViewType === 'contact') {
       console.log('加载联系人详情')
     } else if (newViewType === 'group') {
+      console.log('群组id：' + newItem)
       console.log('加载群聊详情')
     }
   },

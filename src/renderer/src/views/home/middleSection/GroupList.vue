@@ -19,7 +19,6 @@ const foldingPanelData = ref([
 // 打开折叠区显示群组列表
 const openFoldingPanel = (data) => {
   data.isShow = !data.isShow
-  console.log(data)
 }
 onMounted(() => {
   getMyGroupData()

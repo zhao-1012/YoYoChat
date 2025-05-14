@@ -251,7 +251,6 @@ const searchResults = () => {
           <!-- 群组列表组件 -->
           <GroupList
             v-if="viewType === 'group'"
-            :groups="groupList"
             :keyword="searchBoxContents"
             @selectItem="selectItem"
           />

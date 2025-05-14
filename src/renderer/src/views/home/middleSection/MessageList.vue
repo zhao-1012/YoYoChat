@@ -15,9 +15,6 @@ const a = ref({
   id: 1,
   type: 'message'
 })
-const labelClick = (i) => {
-
-}
 const avatar = ref('https://chat-demo-bucked.oss-cn-beijing.aliyuncs.com/2025/05/03/556e10e3e68948208b54b39854be18b6.png')
 </script>
 
@@ -28,7 +25,7 @@ const avatar = ref('https://chat-demo-bucked.oss-cn-beijing.aliyuncs.com/2025/05
     </div>
     <div class="scroll-bar-container">
       <el-scrollbar :style="{ height: network ? 535 + 'px' : 585 + 'px'}">
-        <div v-for="i in 5" class="message-item" @click="labelClick(i)">
+        <div v-for="i in 5" class="message-item" @click="$emit('selectItem', i)">
           <div class="user-or-group-avatar">
             <img :src="avatar" alt="error">
           </div>
