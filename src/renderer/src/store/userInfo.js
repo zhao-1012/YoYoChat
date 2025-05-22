@@ -29,7 +29,7 @@ export const userInfoStore = defineStore('userInfo',{
     },
 
     // 清除所有认证信息
-    clearToken() {
+    clearUserInfo() {
       this.userInfo = null
     }
   },
@@ -39,7 +39,7 @@ export const userInfoStore = defineStore('userInfo',{
       {
         key: 'userInfo',
         storage: localStorage,
-        paths: ['accessToken', 'refreshToken', 'userInfo'], // 明确指定持久化字段
+        paths: ['userInfo'], // 明确指定持久化字段
         serializer: {
           serialize: JSON.stringify,
           deserialize: JSON.parse

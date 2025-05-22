@@ -2,8 +2,16 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowRight, Close, Loading } from '@element-plus/icons-vue'
 import { onMounted, ref } from 'vue'
-import contactApi from '../../../apis/contactGroup'
+import contactApi from '../../../apis/contact'
+import contactGroupApi from '../../../apis/contactGroup'
+import notifApi from '../../../apis/notification'
 import { debounce } from 'lodash'
+
+import { notificationStore } from '../../../store/notification'
+const notifStore = notificationStore()
+import { userInfoStore } from '../../../store/userInfo'
+const myInfo = userInfoStore()
+
 defineProps({
   contacts: Array
 })
@@ -40,23 +48,188 @@ const labelClick = async (label) => {
   dialogData.value.isLoading = true
   dialogData.value.isDialogShow = true
 
+  // id = 1 联系人管理
+  if (label.id === 1) {
+    ElMessage.success('获取联系人数据')
+    setTimeout(() => {
+      console.log('联系人数据获取成功')
+      dialogData.value.isLoading = false
+    }, 3000)
+  }
   // id = 2 联系人分组
-  if (label.id === 2) {
+  else if (label.id === 2) {
     try {
-      const res = await contactApi.getContactGroupByUserId()
+      const res = await contactGroupApi.getContactGroupByUserId()
       if (res.code !== 200) {
+        dialogData.value.isDialogShow = false
         ElMessage.error('网络错误，请稍后再试')
         return
       }
       dialogData.value.originalData = res.data
       dialogData.value.data = res.data
     } catch (error) {
+      dialogData.value.isDialogShow = false
+      ElMessage.error('分组获取失败，请稍后再试')
+      console.error(error)
+    } finally {
+      dialogData.value.isLoading = false
+    }
+  }
+
+  // id = 3 联系人通知
+  else if (label.id === 3) {
+    try {
+      const res = await notifApi.getContactNotif()
+      if (res.code !== 200) {
+        dialogData.value.isDialogShow = false
+        ElMessage.error('网络错误，请稍后再试')
+        return
+      }
+      dialogData.value.originalData = res.data
+      dialogData.value.data = res.data
+      // 清空通知状态
+      notifStore.setUnreadMark('contact', false)
+    } catch (error) {
+      dialogData.value.isDialogShow = false
       ElMessage.error('获取失败，请稍后再试')
       console.error(error)
     } finally {
-      // 所有情况下都关闭loading
       dialogData.value.isLoading = false
     }
+  }
+}
+
+// 同意好友申请对话框数据
+const agreeFriendRequestDialog = ref({
+  // 是否显示
+  isShow: false,
+  // 同意、确认按钮是否加载
+  agreeBtnIsLoading: false,
+  rejectBtnIsLoading: false,
+  confirmBtnIsLoading: false,
+  // el-select数据
+  elSelectData: {
+    groupOptions: [],
+    selectedGroupId: null
+  },
+  // 请求携带数据
+  carryData: {
+    // 通知id
+    notifId: null,
+    // 操作类型 1同意 2拒绝
+    type: null,
+    // 分组id
+    groupId: null,
+    // 备注
+    remarkName: '',
+    // 是否重要联系人
+    isImportant: 0
+  }
+})
+// 打开同意好友申请对话框
+const openAgreeFriendRequestDialog = async (data) => {
+  agreeFriendRequestDialog.value.btnIsLoading = true
+  try {
+    // 获取联系人分组信息
+    const res = await contactGroupApi.getContactGroupByUserId()
+    if (res.code !== 200) {
+      ElMessage.error('获取用户分组失败')
+      return
+    }
+    // 将分组数据转换为 el-select-v2 所需的格式
+    agreeFriendRequestDialog.value.elSelectData.groupOptions = res.data.map((item) => ({
+      value: item.id,
+      label: item.name
+    }))
+
+    // 设置默认选中分组
+    agreeFriendRequestDialog.value.elSelectData.selectedGroupId =
+      res.data.find((item) => Number(item.isDefault) === 1)?.id || null
+
+    // 更新其他属性
+    agreeFriendRequestDialog.value.isShow = true
+    agreeFriendRequestDialog.value.carryData = {
+      notifId: data.id,
+      type: 1,
+      groupId: agreeFriendRequestDialog.value.elSelectData.selectedGroupId,
+      remarkName: data.otherNickName,
+      isImportant: 0
+    }
+  } catch (error) {
+    console.log(error)
+    agreeFriendRequestDialog.value.isShow = false
+  } finally {
+    agreeFriendRequestDialog.value.btnIsLoading = false
+  }
+}
+// 联系人分组变化时修改contact的group值
+const elSelectChange = (contactGroupId) => {
+  agreeFriendRequestDialog.value.carryData.groupId = contactGroupId
+}
+
+// 同意好友请求
+const agreeFriendRequest = async () => {
+  agreeFriendRequestDialog.value.confirmBtnIsLoading = true
+  try {
+    const res = await contactApi.handleFriendRequest(agreeFriendRequestDialog.value.carryData)
+    if (res.code !== 200) {
+      ElMessage.error(res.message || '网络错误，请稍后再试')
+      agreeFriendRequestDialog.value.isShow = false
+      return
+    }
+    ElMessage.success('操作成功')
+
+    // 更新通知列表
+    const notifList = await notifApi.getContactNotif()
+    if (notifList.code !== 200) {
+      ElMessage.error('通知列表更新失败，请稍后再试')
+      // 关闭当前弹出框和通知弹出框
+      agreeFriendRequestDialog.value.isShow = false
+      dialogData.value.isDialogShow = false
+      return
+    }
+    dialogData.value.originalData = notifList.data
+    dialogData.value.data = notifList.data
+    agreeFriendRequestDialog.value.isShow = false
+  } catch (error) {
+    console.log(error)
+    agreeFriendRequestDialog.value.isShow = false
+  } finally {
+    agreeFriendRequestDialog.value.confirmBtnIsLoading = false
+  }
+}
+
+// 拒绝好友申请
+const rejectFriendRequest = async (data) => {
+  agreeFriendRequestDialog.value.rejectBtnIsLoading = true
+  try {
+    agreeFriendRequestDialog.value.carryData = {
+      notifId: data.id,
+      type: 2,
+      groupId: null,
+      remarkName: null,
+      isImportant: null
+    }
+    const res = await contactApi.handleFriendRequest(agreeFriendRequestDialog.value.carryData)
+    if (res.code !== 200) {
+      ElMessage.error('网络错误，请稍后再试')
+      return
+    }
+    ElMessage.success('操作成功')
+    // 更新通知列表
+    const notifList = await notifApi.getContactNotif()
+    if (notifList.code !== 200) {
+      ElMessage.error('通知列表更新失败，请稍后再试')
+      // 关闭当前弹出框和通知弹出框
+      agreeFriendRequestDialog.value.isShow = false
+      dialogData.value.isDialogShow = false
+      return
+    }
+    dialogData.value.originalData = notifList.data
+    dialogData.value.data = notifList.data
+    agreeFriendRequestDialog.value.isShow = false
+  } catch (error) {
+    console.log(error)
   }
 }
 
@@ -84,7 +257,6 @@ const openAddContactGroupDialog = () => {
 }
 // 打开编辑联系人分组模式对话框
 const openEditContactGroupDialog = (item) => {
-  console.log(item)
   addOrUpdateContactGroupDialog.value = {
     isDialogShow: true,
     isLoading: false,
@@ -93,7 +265,7 @@ const openEditContactGroupDialog = (item) => {
     inputText: item.name
   }
 }
-// 添加联系人分组按钮点击事件
+// 添加、更新联系人分组按钮点击事件
 const addOrUpdateContactGroupBtn = async () => {
   addOrUpdateContactGroupDialog.value.isLoading = true
   if (!addOrUpdateContactGroupDialog.value.inputText?.trim()) {
@@ -106,7 +278,7 @@ const addOrUpdateContactGroupBtn = async () => {
     let res
     if (addOrUpdateContactGroupDialog.value.isEdit) {
       // 编辑操作
-      res = await contactApi.updateContactGroup(
+      res = await contactGroupApi.updateContactGroup(
         addOrUpdateContactGroupDialog.value.contactGroupId,
         addOrUpdateContactGroupDialog.value.inputText.trim()
       )
@@ -121,7 +293,9 @@ const addOrUpdateContactGroupBtn = async () => {
         return
       }
       // 添加操作
-      res = await contactApi.addContactGroup(addOrUpdateContactGroupDialog.value.inputText.trim())
+      res = await contactGroupApi.addContactGroup(
+        addOrUpdateContactGroupDialog.value.inputText.trim()
+      )
     }
     if (res.code !== 200) {
       ElMessage.error(res.message || '操作失败，请稍后再试')
@@ -156,7 +330,7 @@ const deleteContactGroupBtn = debounce((item) => {
     .then(async () => {
       deleteBtnLoading.value = true
       try {
-        const res = await contactApi.deleteContactGroup(item.id)
+        const res = await contactGroupApi.deleteContactGroup(item.id)
         if (res.code !== 200) {
           ElMessage.error(res.message || '删除失败，请稍后再试')
           return
@@ -177,9 +351,10 @@ const deleteContactGroupBtn = debounce((item) => {
     })
 }, 300)
 
+// 更新联系人列表
 const updateContactGroupList = async () => {
   try {
-    const res = await contactApi.getContactGroupByUserId()
+    const res = await contactGroupApi.getContactGroupByUserId()
     if (res.code !== 200) {
       ElMessage.error(res.message || '分组列表更新失败，请稍后刷新')
       return null
@@ -195,19 +370,18 @@ const updateContactGroupList = async () => {
   }
 }
 
-
 // 设置分组为默认分组
 const setDefaultLoading = ref(false)
 const setDefault = async (item) => {
   setDefaultLoading.value = true
   try {
-    const res = await contactApi.setDefaultContactGroup(item.id)
+    const res = await contactGroupApi.setDefaultContactGroup(item.id)
     if (res.code !== 200) {
       ElMessage.error(res.message || '设置失败')
       return
     }
     // 设置成功更新分组列表
-    const contactGroupList = await contactApi.getContactGroupByUserId()
+    const contactGroupList = await contactGroupApi.getContactGroupByUserId()
     if (contactGroupList.code !== 200) {
       ElMessage.error(contactGroupList.message || '联系人分组列表更新失败')
       return
@@ -278,7 +452,10 @@ const truncateText = (text, maxLength = 15) => {
           class="contact-notification-edit-section"
           @click="labelClick(item)"
         >
-          <span>{{ item.content }}</span>
+          <el-badge v-if="item.id === 3" :hidden="!notifStore.hasUnreadContact" is-dot :value="1">
+            <span>{{ item.content }}</span>
+          </el-badge>
+          <span v-else>{{ item.content }}</span>
           <el-icon>
             <ArrowRight />
           </el-icon>
@@ -435,6 +612,7 @@ const truncateText = (text, maxLength = 15) => {
         </div>
 
         <div v-else-if="dialogData.labelData.id === 1">联系人管理</div>
+        <!-- 联系人分组 -->
         <div v-else-if="dialogData.labelData.id === 2" class="contact-group-section">
           <div class="search-and-add-box">
             <div class="search-box">
@@ -442,9 +620,9 @@ const truncateText = (text, maxLength = 15) => {
                 v-model="dialogData.searchBox"
                 size="small"
                 style="width: 180px; margin-right: 15px"
+                clearable
                 @clear="resetFuzzyQueries"
                 @input="fuzzyQueriesContactGroup"
-                clearable
               />
               <el-button size="small" type="primary" round @click="fuzzyQueriesContactGroup"
                 >搜索</el-button
@@ -500,7 +678,91 @@ const truncateText = (text, maxLength = 15) => {
             </el-scrollbar>
           </div>
         </div>
-        <div v-else-if="dialogData.labelData.id === 3">联系人通知</div>
+
+        <!-- 联系人通知 -->
+        <div v-else-if="dialogData.labelData.id === 3" class="contact-notif-section">
+          <el-scrollbar height="470px">
+            <div v-for="item in dialogData.data" :key="item.id" class="contact-notif-item">
+              <!-- 头像 -->
+              <div class="contact-notif-item-left">
+                <img :src="item.otherAvatar" alt="error" />
+              </div>
+              <div class="contact-notif-item-middle">
+                <div class="status-info">
+                  <div style="padding: 0 5px 0 0; color: #409eff">
+                    <span>{{ item.otherNickName }}</span>
+                  </div>
+                  <!-- 判断是否是当前用户发送的请求 -->
+                  <div
+                    v-if="item.fromUserId === myInfo.userInfo.id"
+                    style="padding: 0 5px 0 0; color: #303133"
+                  >
+                    <!-- 当前用户发送的请求 -->
+                    <span v-if="item.status === 0">等待对方同意</span>
+                    <span v-else-if="item.status === 1">对方已同意你的请求</span>
+                    <span v-else-if="item.status === 2">对方已拒绝你的请求</span>
+                  </div>
+                  <div v-else style="padding: 0 5px 0 0; color: #303133">
+                    <!-- 别人发送给当前用户的请求 -->
+                    <span v-if="item.status === 0">请求添加你为好友</span>
+                    <span v-else-if="item.status === 1">已同意对方请求</span>
+                    <span v-else-if="item.status === 2">已拒绝对方请求</span>
+                  </div>
+                  <div style="color: #909399">
+                    <span>{{ item.createTime.slice(0, 10) }}</span>
+                  </div>
+                </div>
+                <div class="leave-message">
+                  <span>留言：{{ item.content }}</span>
+                </div>
+              </div>
+              <div class="contact-notif-item-right">
+                <!-- 判断是否是当前用户发送的请求 -->
+                <div v-if="item.fromUserId === myInfo.userInfo.id">
+                  <!-- 当前用户发送的请求 -->
+                  <div v-if="item.status === 0">
+                    <span>等待验证</span>
+                  </div>
+                  <div v-else-if="item.status === 1" style="color: #95d475">
+                    <span>对方已同意</span>
+                  </div>
+                  <div v-else-if="item.status === 2" style="color: #f56c6c">
+                    <span>对方已拒绝</span>
+                  </div>
+                </div>
+                <div v-else>
+                  <!-- 别人发送给当前用户的请求 -->
+                  <div v-if="item.status === 0">
+                    <el-button
+                      size="small"
+                      type="danger"
+                      round
+                      @click="rejectFriendRequest(item)"
+                    >拒绝</el-button
+                    >
+                    <el-button
+                      size="small"
+                      type="primary"
+                      round
+                      :loading="agreeFriendRequestDialog.btnIsLoading"
+                      @click="openAgreeFriendRequestDialog(item)"
+                      >同意</el-button
+                    >
+                  </div>
+                  <div v-else-if="item.status === 1" style="color: #95d475">
+                    <span>已同意</span>
+                  </div>
+                  <div v-else-if="item.status === 2" style="color: #f56c6c">
+                    <span>已拒绝</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </el-scrollbar>
+          <div class="attention-text">
+            <span>注：通知最多可保存一周，请及时处理</span>
+          </div>
+        </div>
       </div>
 
       <!-- 添加、更新联系人分组对话框 -->
@@ -557,6 +819,82 @@ const truncateText = (text, maxLength = 15) => {
           </div>
         </div>
       </el-dialog>
+
+      <!-- 同意好友申请对话框 -->
+      <el-dialog
+        v-model="agreeFriendRequestDialog.isShow"
+        width="350px"
+        top="15vh"
+        :close-on-click-modal="false"
+        :modal="false"
+        :show-close="false"
+        class="contact-view-dialog"
+      >
+        <!-- 自定义 dialog 头部 -->
+        <template #header="{ close }">
+          <div class="contact-view-dialog-header">
+            <div class="title">同意申请</div>
+            <div class="close-btn" @click="close">
+              <el-icon :size="10"><Close /></el-icon>
+            </div>
+          </div>
+        </template>
+
+        <div class="agree-friend-request-dialog-body">
+          <div>
+            <div class="item-title">分组</div>
+            <div>
+              <el-select-v2
+                v-model="agreeFriendRequestDialog.elSelectData.selectedGroupId"
+                size="default"
+                :height="110"
+                :options="agreeFriendRequestDialog.elSelectData.groupOptions"
+                @change="elSelectChange"
+              />
+            </div>
+          </div>
+
+          <!-- 备注 -->
+          <div>
+            <div class="item-title">备注</div>
+            <div>
+              <el-input
+                v-model="agreeFriendRequestDialog.carryData.remarkName"
+                size="default"
+                maxlength="10"
+                show-word-limit />
+            </div>
+          </div>
+
+          <!-- 重要联系人 -->
+          <div class="set-important">
+            <div><span>设置为重要联系人</span></div>
+            <div>
+              <el-switch
+                v-model="agreeFriendRequestDialog.carryData.isImportant"
+                :active-value="1"
+                :inactive-value="0"
+                size="default"
+                style="--el-switch-on-color: #13ce66; --el-switch-off-color: #dcdfe6"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="agree-friend-request-dialog-footer">
+          <el-button
+            size="small"
+            round
+            @click="agreeFriendRequestDialog.isShow = false"
+          >取消</el-button>
+          <el-button
+            size="small"
+            type="primary"
+            round
+            :loading="agreeFriendRequestDialog.confirmBtnIsLoading"
+            @click="agreeFriendRequest"
+          >确认</el-button>
+        </div>
+      </el-dialog>
     </el-dialog>
   </div>
 </template>
@@ -589,14 +927,14 @@ const truncateText = (text, maxLength = 15) => {
 /* 通知编辑部分 */
 .contact-notification-edit-section {
   height: 35px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   color: #303133;
   font-size: 12px;
   background: rgba(255, 255, 255, 0.4);
   padding: 0 10px 0 10px;
   cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   transition: background 0.3s ease;
 }
 .contact-notification-edit-section:hover {
@@ -777,5 +1115,77 @@ const truncateText = (text, maxLength = 15) => {
   display: flex;
   justify-content: end;
   padding: 0 25px 25px 0;
+}
+
+/* 联系人通知 */
+.contact-notif-section {
+}
+.contact-notif-section .contact-notif-item {
+  height: 70px;
+  display: flex;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.4);
+  margin: 20px;
+  cursor: pointer;
+}
+.contact-notif-item-left img {
+  height: 50px;
+  width: 50px;
+  border-radius: 50%;
+  margin: 10px 10px 10px 20px;
+}
+.contact-notif-item-middle {
+  width: 440px;
+}
+.contact-notif-item-middle .status-info {
+  display: flex;
+  font-size: 12px;
+  padding: 15px 0 0 0;
+}
+.contact-notif-item-middle .leave-message {
+  font-size: 10px;
+  color: #909399;
+  padding: 5px 0 0 0;
+}
+.contact-notif-item-right {
+  width: 130px;
+  text-align: center;
+  font-size: 12px;
+  color: #909399;
+  align-content: center;
+}
+.contact-notif-section .attention-text {
+  height: 20px;
+  font-size: 10px;
+  line-height: 20px;
+  color: #606266;
+  text-align: end;
+  padding: 0 15px;
+}
+
+/*同意好友申请对话框*/
+.agree-friend-request-dialog-body {
+
+}
+.agree-friend-request-dialog-body > div{
+  margin: 20px auto 0 auto;
+  width: 310px;
+}
+.agree-friend-request-dialog-body .item-title {
+  height: 25px;
+  font-size: 12px;
+  line-height: 25px;
+  color: #909399;
+}
+.agree-friend-request-dialog-body .set-important {
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.agree-friend-request-dialog-footer {
+  text-align: right;
+  padding: 30px 20px 20px 30px;
 }
 </style>

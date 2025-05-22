@@ -73,7 +73,7 @@ const searchBtnClick = async () => {
     addUserOrGroupDialog.value.isResultBox = true
   } catch (error) {
     console.error(error)
-    ElMessage.error('查询失败，请稍后重试')
+    ElMessage.error('搜索失败，请稍后重试')
   } finally {
     // 关闭加载状态
     addUserOrGroupDialog.value.isLoading = false
@@ -151,10 +151,16 @@ const sendContactRequest = async () => {
   addContactDialog.value.sendBtn = true
   try {
     const res = await contactAPI.sendContactRequest(addContactDialog.value.contact)
-    ElMessage.success('发送申请成功')
+    if (res.code !== 200) {
+      ElMessage.error(res.message || '添加失败，请稍后再试')
+      return
+    }
+    ElMessage.success(res.data)
   } catch (error) {
     console.log(error)
   } finally {
+    addContactDialog.value.isShow = false
+    addUserOrGroupDialog.value.isShow = false
     addContactDialog.value.sendBtn = false
   }
 
@@ -323,7 +329,8 @@ const joinGroup = () => {
                     <el-input
                       size="default"
                       v-model="addContactDialog.contact.remarkName"
-                      clearable
+                      maxlength="10"
+                      show-word-limit
                     />
                   </div>
                 </div>
@@ -334,7 +341,7 @@ const joinGroup = () => {
                   <div>
                     <el-select-v2
                       size="default"
-                      :height="90"
+                      :height="110"
                       @change="elSelectChange"
                       v-model="addContactDialog.elSelectData.selectedGroupId"
                       :options="addContactDialog.elSelectData.groupOptions"

@@ -10,6 +10,8 @@ import { calculateAge, getIPLocation, getZodiacSign, parseArea } from '../../../
 import VueDatepicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import { userInfoStore } from '../../../store/userInfo'
+import { notificationStore } from '../../../store/notification'
+const notifStore = notificationStore()
 
 const emit = defineEmits(['changeView'])
 
@@ -53,7 +55,11 @@ const openUserInfoPopover = () => {
     userPopoverData.day = date.getDate()
     userPopoverData.zodiacSign = getZodiacSign(user.userInfo.birthday)
     userPopoverData.ipLocation = user.userInfo.ipLocation
-    userPopoverData.area = parseArea(user.userInfo.country, user.userInfo.province, user.userInfo.city)
+    userPopoverData.area = parseArea(
+      user.userInfo.country,
+      user.userInfo.province,
+      user.userInfo.city
+    )
     userPopoverData.personalizedSignature = user.userInfo.personalizedSignature
   }
 }
@@ -86,11 +92,7 @@ const openEditDialog = async () => {
   editUserInfoForm.gender = user.userInfo.gender
   editUserInfoForm.birthday = user.userInfo.birthday
   /*省市区数组*/
-  editUserInfoForm.area = [
-    user.userInfo.country,
-    user.userInfo.province,
-    user.userInfo.city
-  ]
+  editUserInfoForm.area = [user.userInfo.country, user.userInfo.province, user.userInfo.city]
   editUserInfoForm.personalizedSignature = user.userInfo.personalizedSignature
   editUserInfoForm.joinType = user.userInfo.joinType
 
@@ -168,7 +170,7 @@ const saveUserInfo = async () => {
   editUserInfoForm.city = editUserInfoForm.area[2]
 
   // 更新用户IP归属地
-  const ip = await getIPLocation();
+  const ip = await getIPLocation()
   editUserInfoForm.ipLocation = ip.country + ' ' + ip.region
 
   const res = await api.updateUserInfo(editUserInfoForm)
@@ -241,7 +243,7 @@ const saveUserInfo = async () => {
             <span>{{ userPopoverData.age }}岁</span>
           </div>
           <div v-if="userPopoverData.birthday !== null && userPopoverData.birthday !== ''">
-            <span>{{ userPopoverData.month }}月{{userPopoverData.day}}日</span>
+            <span>{{ userPopoverData.month }}月{{ userPopoverData.day }}日</span>
           </div>
           <div v-if="userPopoverData.birthday !== null && userPopoverData.birthday !== ''">
             <span>{{ userPopoverData.zodiacSign }}</span>
@@ -250,37 +252,30 @@ const saveUserInfo = async () => {
             <span v-if="userPopoverData.ipLocation !== null && userPopoverData.ipLocation !== ''">
               IP:{{ userPopoverData.ipLocation }}
             </span>
-            <span v-else>
-              IP:未知
-            </span>
+            <span v-else> IP:未知 </span>
           </div>
         </div>
 
         <!-- 第三行：所在地 -->
         <div class="user-info-popover-row-3 user-info-popover-row">
-          <div style="width: 65px">
-            所在地
-          </div>
-          <div v-if="userPopoverData.area.province !== null && userPopoverData.area.province !== ''">
-            <span>{{userPopoverData.area.province}}</span>
+          <div style="width: 65px">所在地</div>
+          <div
+            v-if="userPopoverData.area.province !== null && userPopoverData.area.province !== ''"
+          >
+            <span>{{ userPopoverData.area.province }}</span>
             <span v-if="userPopoverData.area.city !== '市辖区'">
-              {{userPopoverData.area.city}}
+              {{ userPopoverData.area.city }}
             </span>
-            <span>{{userPopoverData.area.district}}</span>
+            <span>{{ userPopoverData.area.district }}</span>
           </div>
-          <div v-else>
-            未知
-          </div>
-
+          <div v-else>未知</div>
         </div>
 
         <!-- 第四行：个性签名 -->
         <div class="user-info-popover-row-4 user-info-popover-row">
-          <div class="title">
-            个性签名
-          </div>
+          <div class="title">个性签名</div>
           <div class="content">
-            {{userPopoverData.personalizedSignature}}
+            {{ userPopoverData.personalizedSignature }}
           </div>
         </div>
 
@@ -300,28 +295,39 @@ const saveUserInfo = async () => {
         @select="handleSelect"
       >
         <!-- 消息 -->
+
         <el-menu-item index="message">
-          <el-icon :size="25"><ChatDotRound /></el-icon>
+          <el-icon :size="25">
+            <el-badge :hidden="!notifStore.hasUnreadMessage" is-dot>
+              <ChatDotRound />
+            </el-badge>
+          </el-icon>
         </el-menu-item>
 
         <!-- 联系人 -->
         <el-menu-item index="contact">
-          <el-icon :size="25"><User /></el-icon>
+          <el-icon :size="25">
+            <el-badge :hidden="!notifStore.hasUnreadContact" is-dot>
+              <User />
+            </el-badge>
+          </el-icon>
         </el-menu-item>
 
         <!-- 群聊 -->
         <el-menu-item index="group">
           <el-icon :size="25">
-            <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-              <path
-                fill="currentColor"
-                d="M620.8 611.2C688 572.8 736 499.2 736 416c0-124.8-99.2-224-224-224s-224 99.2-224 224c0 83.2 44.8 156.8 115.2 195.2-89.6 35.2-156.8 115.2-179.2 211.2-3.2 16 6.4 35.2 25.6 38.4h6.4c16 0 28.8-9.6 32-25.6 22.4-105.6 115.2-182.4 224-182.4s201.6 76.8 224 182.4c3.2 16 19.2 28.8 38.4 25.6 16-3.2 28.8-19.2 25.6-38.4-22.4-96-89.6-176-179.2-211.2zM352 416c0-89.6 70.4-160 160-160s160 70.4 160 160-70.4 160-160 160-160-70.4-160-160z m640 214.4c-12.8-64-54.4-115.2-118.4-144 35.2-32 54.4-76.8 54.4-128 0-92.8-70.4-166.4-160-166.4-19.2 0-32 12.8-32 32s12.8 32 32 32c54.4 0 96 44.8 96 102.4 0 51.2-28.8 89.6-73.6 99.2-16 3.2-28.8 22.4-22.4 38.4 0 16 9.6 28.8 25.6 28.8C864 537.6 912 579.2 924.8 640c3.2 16 16 25.6 32 25.6h6.4c19.2 0 32-16 28.8-35.2zM252.8 499.2c6.4-19.2-6.4-35.2-22.4-41.6-41.6-9.6-70.4-48-70.4-99.2 3.2-57.6 41.6-102.4 96-102.4 19.2 0 32-12.8 32-32s-16-32-32-32c-89.6 0-156.8 70.4-156.8 166.4 0 51.2 19.2 96 51.2 128-60.8 28.8-105.6 80-118.4 144-3.2 16 6.4 35.2 25.6 38.4H64c16 0 28.8-9.6 32-25.6 12.8-60.8 60.8-102.4 131.2-115.2 16 0 25.6-12.8 25.6-28.8z"
-              ></path>
-              <path
-                fill="currentColor"
-                d="M620.8 611.2C688 572.8 736 499.2 736 416c0-124.8-99.2-224-224-224s-224 99.2-224 224c0 83.2 44.8 156.8 115.2 195.2-89.6 35.2-156.8 115.2-179.2 211.2-3.2 16 6.4 35.2 25.6 38.4h6.4c16 0 28.8-9.6 32-25.6 22.4-105.6 115.2-182.4 224-182.4s201.6 76.8 224 182.4c3.2 16 19.2 28.8 38.4 25.6 16-3.2 28.8-19.2 25.6-38.4-22.4-96-89.6-176-179.2-211.2zM352 416c0-89.6 70.4-160 160-160s160 70.4 160 160-70.4 160-160 160-160-70.4-160-160z m640 214.4c-12.8-64-54.4-115.2-118.4-144 35.2-32 54.4-76.8 54.4-128 0-92.8-70.4-166.4-160-166.4-19.2 0-32 12.8-32 32s12.8 32 32 32c54.4 0 96 44.8 96 102.4 0 51.2-28.8 89.6-73.6 99.2-16 3.2-28.8 22.4-22.4 38.4 0 16 9.6 28.8 25.6 28.8C864 537.6 912 579.2 924.8 640c3.2 16 16 25.6 32 25.6h6.4c19.2 0 32-16 28.8-35.2zM252.8 499.2c6.4-19.2-6.4-35.2-22.4-41.6-41.6-9.6-70.4-48-70.4-99.2 3.2-57.6 41.6-102.4 96-102.4 19.2 0 32-12.8 32-32s-16-32-32-32c-89.6 0-156.8 70.4-156.8 166.4 0 51.2 19.2 96 51.2 128-60.8 28.8-105.6 80-118.4 144-3.2 16 6.4 35.2 25.6 38.4H64c16 0 28.8-9.6 32-25.6 12.8-60.8 60.8-102.4 131.2-115.2 16 0 25.6-12.8 25.6-28.8z"
-              ></path>
-            </svg>
+            <el-badge :hidden="!notifStore.hasUnreadGroup" is-dot>
+              <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  fill="currentColor"
+                  d="M620.8 611.2C688 572.8 736 499.2 736 416c0-124.8-99.2-224-224-224s-224 99.2-224 224c0 83.2 44.8 156.8 115.2 195.2-89.6 35.2-156.8 115.2-179.2 211.2-3.2 16 6.4 35.2 25.6 38.4h6.4c16 0 28.8-9.6 32-25.6 22.4-105.6 115.2-182.4 224-182.4s201.6 76.8 224 182.4c3.2 16 19.2 28.8 38.4 25.6 16-3.2 28.8-19.2 25.6-38.4-22.4-96-89.6-176-179.2-211.2zM352 416c0-89.6 70.4-160 160-160s160 70.4 160 160-70.4 160-160 160-160-70.4-160-160z m640 214.4c-12.8-64-54.4-115.2-118.4-144 35.2-32 54.4-76.8 54.4-128 0-92.8-70.4-166.4-160-166.4-19.2 0-32 12.8-32 32s12.8 32 32 32c54.4 0 96 44.8 96 102.4 0 51.2-28.8 89.6-73.6 99.2-16 3.2-28.8 22.4-22.4 38.4 0 16 9.6 28.8 25.6 28.8C864 537.6 912 579.2 924.8 640c3.2 16 16 25.6 32 25.6h6.4c19.2 0 32-16 28.8-35.2zM252.8 499.2c6.4-19.2-6.4-35.2-22.4-41.6-41.6-9.6-70.4-48-70.4-99.2 3.2-57.6 41.6-102.4 96-102.4 19.2 0 32-12.8 32-32s-16-32-32-32c-89.6 0-156.8 70.4-156.8 166.4 0 51.2 19.2 96 51.2 128-60.8 28.8-105.6 80-118.4 144-3.2 16 6.4 35.2 25.6 38.4H64c16 0 28.8-9.6 32-25.6 12.8-60.8 60.8-102.4 131.2-115.2 16 0 25.6-12.8 25.6-28.8z"
+                ></path>
+                <path
+                  fill="currentColor"
+                  d="M620.8 611.2C688 572.8 736 499.2 736 416c0-124.8-99.2-224-224-224s-224 99.2-224 224c0 83.2 44.8 156.8 115.2 195.2-89.6 35.2-156.8 115.2-179.2 211.2-3.2 16 6.4 35.2 25.6 38.4h6.4c16 0 28.8-9.6 32-25.6 22.4-105.6 115.2-182.4 224-182.4s201.6 76.8 224 182.4c3.2 16 19.2 28.8 38.4 25.6 16-3.2 28.8-19.2 25.6-38.4-22.4-96-89.6-176-179.2-211.2zM352 416c0-89.6 70.4-160 160-160s160 70.4 160 160-70.4 160-160 160-160-70.4-160-160z m640 214.4c-12.8-64-54.4-115.2-118.4-144 35.2-32 54.4-76.8 54.4-128 0-92.8-70.4-166.4-160-166.4-19.2 0-32 12.8-32 32s12.8 32 32 32c54.4 0 96 44.8 96 102.4 0 51.2-28.8 89.6-73.6 99.2-16 3.2-28.8 22.4-22.4 38.4 0 16 9.6 28.8 25.6 28.8C864 537.6 912 579.2 924.8 640c3.2 16 16 25.6 32 25.6h6.4c19.2 0 32-16 28.8-35.2zM252.8 499.2c6.4-19.2-6.4-35.2-22.4-41.6-41.6-9.6-70.4-48-70.4-99.2 3.2-57.6 41.6-102.4 96-102.4 19.2 0 32-12.8 32-32s-16-32-32-32c-89.6 0-156.8 70.4-156.8 166.4 0 51.2 19.2 96 51.2 128-60.8 28.8-105.6 80-118.4 144-3.2 16 6.4 35.2 25.6 38.4H64c16 0 28.8-9.6 32-25.6 12.8-60.8 60.8-102.4 131.2-115.2 16 0 25.6-12.8 25.6-28.8z"
+                ></path>
+              </svg>
+            </el-badge>
           </el-icon>
         </el-menu-item>
       </el-menu>
@@ -471,7 +477,9 @@ const saveUserInfo = async () => {
 
       <template #footer>
         <el-button round @click="editDialogVisible = false">取消</el-button>
-        <el-button type="primary" round :loading="updateUserInfoLoading" @click="saveUserInfo">更新</el-button>
+        <el-button type="primary" round :loading="updateUserInfoLoading" @click="saveUserInfo"
+          >更新</el-button
+        >
       </template>
     </el-dialog>
   </div>
@@ -556,7 +564,7 @@ const saveUserInfo = async () => {
   /* 第四行：个性签名 */
   .user-info-popover-row-4 {
     display: flex;
-   /* height: 50px;*/
+    /* height: 50px;*/
     padding: 10px 0 10px 0;
     font-size: 12px;
     color: #303133;
@@ -693,7 +701,6 @@ const saveUserInfo = async () => {
 }
 
 .menu-bar-section {
-  margin: 20px 0 0 0;
 }
 
 .el-menu {
@@ -701,7 +708,9 @@ const saveUserInfo = async () => {
   border-right: none;
 }
 .el-menu-item {
-  margin: 15px 0 0 0;
+  margin: 20px 0 0 0;
+  height: 60px;
+  width: 60px;
 }
 .sidebar-menu >>> .el-menu-item.is-active {
   border-radius: 25px;

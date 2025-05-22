@@ -28,25 +28,6 @@ export default {
         groupId: groupId
       }
     })
-  },
-
-  addContact(email) {
-    return request({
-      url: ``,
-      method: 'post',
-      params: {
-        email: email
-      }
-    })
-  },
-  joinGroup(groupId) {
-    return request({
-      url: ``,
-      method: 'post',
-      params: {
-        groupId: groupId
-      }
-    })
   }
 
 }
