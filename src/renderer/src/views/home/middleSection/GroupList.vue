@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { ArrowRight } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import groupApi from '../../../apis/groupInfo'
-import { truncateText } from '../../../utils/userUtils'
+import { truncateText } from '../../../utils/textUtils'
 
 defineProps({
   groups: Array
