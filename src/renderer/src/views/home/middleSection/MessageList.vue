@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import messageApi from '../../../apis/message'
+import messageApi from '../../../apis/userMessage'
 import { truncateText } from '../../../utils/textUtils'
 import { dateIsToday } from '../../../utils/dateTimeUtils'
 import { chatContactsStore } from '../../../store/chatContacts'
@@ -51,7 +51,7 @@ const handleScroll = () => {
             v-for="item in chatContactsList.contactList"
             :key="item.userId"
             class="chat-contact-item"
-            @click="$emit('selectItem', { type: 0, id: item.userId })"
+            @click="$emit('selectItem', { type: 0, info: item })"
           >
             <div class="avatar">
               <img :src="item.avatarUrl" alt="error" />

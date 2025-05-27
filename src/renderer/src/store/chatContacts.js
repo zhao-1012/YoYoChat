@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import messageApi from '../apis/message'
+import messageApi from '../apis/userMessage'
 
 export const chatContactsStore = defineStore('chatContacts', {
   state: () => ({
@@ -15,7 +15,7 @@ export const chatContactsStore = defineStore('chatContacts', {
       if (this.loading || this.finished) return
       this.loading = true
 
-      const res = await messageApi.getChatContactList(this.pageNum, this.pageSize)
+      const res = await messageApi.getContactChatList(this.pageNum, this.pageSize)
       const { list, total } = res.data
 
       this.contactList.push(...list)

@@ -1,23 +1,23 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { userAuthStore } from "../../../store/auth";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { userInfoStore } from '../../../store/userInfo'
+import { contactChatRecords } from '../../../store/contactChatRecords'
+
 import { Loading } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+
 
 const props = defineProps(['item', 'viewType'])
 
-// 获取 pinia 中的 userInfo 信息
-const user = userAuthStore()
-onMounted(() => {
-  console.log('右侧组件加载完毕')
-})
+const userInfo = userInfoStore()
+const contactChatRecord = contactChatRecords()
 
 watch(
   () => [props.item, props.viewType],
   ([newItem, newViewType]) => {
-    console.log('item changed:', newItem)
-    console.log('viewType changed:', newViewType)
     if (newItem && newViewType === 'message') {
-      console.log('加载聊天记录')
+      getContactChatRecords()
+      scrollToBottom()
     } else if (newViewType === 'contact') {
       console.log('加载联系人详情')
     } else if (newViewType === 'group') {
@@ -27,42 +27,73 @@ watch(
   },
   { immediate: true }
 )
+const scrollRef = ref(null)
+const page = ref(1)
 
-const contact = ref({
-  nickName: '雨',
-  remarkName: '张三',
-  avatarUrl:
-    'https://chat-demo-bucked.oss-cn-beijing.aliyuncs.com/2025/05/03/556e10e3e68948208b54b39854be18b6.png'
+// 聊天消息
+const messages = computed(() => {
+  const contactUserId = props.item?.info?.userId
+  return contactChatRecord.chatMap.get(contactUserId) || []
 })
-console.log(props.item)
 
-// 模拟当前用户头像
-const allChats = {
-  chat_alice: [
-    { from: 'other', text: 'Hi~ 在吗？' },
-    { from: 'me', text: '在的，有事说～' },
-    { from: 'other', text: '明天一起出门？' },
-  ],
-  chat_bob: [
-    { from: 'me', text: '事情搞定了吗？' },
-    { from: 'other', text: '差不多了，还有点小问题' },
-    { from: 'me', text: '需要我帮忙吗？' },
-  ],
-  group_vue: [
-    { from: 'other', text: '今晚有没有人上线？' },
-    { from: 'me', text: '我在～可以上线' },
-    { from: 'other', text: '大家上线合个影~' },
-  ],
-  group_game: [
-    { from: 'me', text: '今晚吃鸡吗？' },
-    { from: 'other', text: '来啊，准备好了！' },
-    { from: 'me', text: '拉上老王一起' },
-  ],
+/**
+ * 获取聊天记录
+ * @returns {Promise<void>}
+ */
+const getContactChatRecords = async () => {
+  const contactUserId = props.item?.info?.userId
+  if (!contactUserId || contactChatRecord.finishedMap.get(contactUserId)) return
+  await contactChatRecord.loadMessages(contactUserId, page.value)
+  nextTick(() => scrollToBottom())
 }
-const chatMessages = computed(() => {
-  if (!props.item || props.viewType !== 'message') return []
-  return allChats[props.item.id] || []
+
+/**
+ * 聊天记录滚动到底部
+ */
+function scrollToBottom() {
+  nextTick(() => {
+    const wrap = scrollRef.value?.wrapRef
+    if (wrap) wrap.scrollTop = wrap.scrollHeight
+  })
+}
+
+/**
+ * 监听滚动触顶加载更多
+ */
+function handleScroll({ scrollTop }) {
+  if (scrollTop === 0) {
+    page.value++
+    getContactChatRecords()
+  }
+}
+
+// 监听回车键发送消息
+const onKeyDown = (e) => {
+  if (e.key === 'Enter' && props.viewType === 'message') {
+    sendMsg()
+  }
+}
+
+// 移除监听器
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeyDown)
 })
+
+onMounted(() => {
+  console.log('右侧组件加载完毕')
+  window.addEventListener('keydown', onKeyDown)
+})
+
+const inputMsg = ref('')
+const sendMsg = () => {
+  if (inputMsg.value === null || inputMsg.value === '') {
+    ElMessage.error('消息为空')
+    return
+  }
+  ElMessage.success('发送消息：' + inputMsg.value)
+  inputMsg.value = ''
+}
+
 </script>
 
 <template>
@@ -70,40 +101,38 @@ const chatMessages = computed(() => {
     <!-- 聊天消息 -->
     <template v-if="viewType === 'message' && item">
       <div class="chat-container">
+        <!-- 标题部分 -->
         <div class="chat-title">
-          <span v-if="contact.remarkName === null && contact.remarkName === ''">{{
-            contact.nickName
-          }}</span>
-          <span v-else>{{ contact.remarkName }}（ {{ contact.nickName }}）</span>
+          <img :src="item.info.avatarUrl" alt="error" />
+          <span v-if="item.info.nickName === item.info.remarkName">{{ item.info.nickName }}</span>
+          <span v-else>{{ item.info.remarkName }} ( {{ item.info.nickName }} )</span>
         </div>
-        <div class="chat-box">消息展示区</div>
-        <div class="chat-message">
-          发送消息区域
-          <div class="other-functions"></div>
-          <div class="message-input-box"></div>
-          <div class="send-message-btn"></div>
+        <!-- 聊天记录部分 -->
+        <div class="chat-box">
+          <el-scrollbar height="374" ref="scrollRef" @scroll="handleScroll">
+            <div v-for="item in messages" :key="item.id" class="chat-message-item" :class="[item.fromUserId === userInfo.userInfo.id ? 'message-form-me' : 'message-form-other']">
+              <div class="chat-user-message-avatar">
+                <img :src="item.fromUserId === userInfo.userInfo.id ? userInfo.userInfo.avatarUrl : item.avatarUrl" alt="error" />
+              </div>
+              <div class="chat-user-message-content">
+                <span>{{item.content}}</span>
+              </div>
+            </div>
+          </el-scrollbar>
+        </div>
+        <!-- 消息输入部分 -->
+        <div class="send-message">
+          <div class="other-functions">
+            <!-- TODO 功能区 -->
+          </div>
+          <div class="message-input-box">
+            <el-input v-model="inputMsg" type="textarea" resize="none" />
+          </div>
+          <div class="send-message-btn">
+            <el-button type="primary" size="small" @click="sendMsg">发送</el-button>
+          </div>
         </div>
       </div>
-      <!--      <h3 class="chat-title">与 {{ item.name }} 的聊天</h3>
-      <div class="chat-box">
-        <div
-          v-for="(msg, index) in chatMessages"
-          :key="index"
-          :class="['chat-message', msg.from === 'me' ? 'from-me' : 'from-other']"
-        >
-          <el-avatar
-            v-if="msg.from === 'other'"
-            :src="item.avatar"
-            class="avatar"
-          />
-          <div class="bubble">{{ msg.text }}</div>
-          <el-avatar
-            v-if="msg.from === 'me'"
-            :src="user.userInfo.userAvatarUrl"
-            class="avatar"
-          />
-        </div>
-      </div>-->
     </template>
 
     <!-- 联系人信息 -->
@@ -143,39 +172,91 @@ const chatMessages = computed(() => {
   align-items: center;
 }
 .chat-title {
-  height: 39px;
-  font-size: 16px;
-  line-height: 39px;
+  height: 49px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  color: #303133;
   padding: 0 0 0 15px;
   border-bottom: 1px solid #dcdfe6;
+}
+.chat-title img {
+  height: 40px;
+  margin-right: 10px;
+  border-radius: 50%;
 }
 .chat-box {
   height: 374px;
   border-bottom: 1px solid #dcdfe6;
 }
-.chat-message {
-  height: 210px;
+.chat-message-item {
+  display: flex;
+  padding: 15px;
 }
-.chat-message.from-other {
-  flex-direction: row;
+.chat-message-item .chat-user-message-avatar > img {
+  height: 35px;
+  width: 35px;
+  border-radius: 50%;
 }
-.chat-message.from-me {
+.chat-message-item .chat-user-message-content {
+  max-width: 430px;
+  font-size: 14px;
+  color: #303133;
+  padding: 7px 10px 7px 10px;
+  margin: 0 5px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+.message-form-me {
+  align-self: flex-end;
   flex-direction: row-reverse;
 }
-.bubble {
-  background: #f2f3f5;
-  padding: 8px 12px;
-  border-radius: 16px;
-  max-width: 70%;
-  line-height: 1.5;
+.message-form-other {
+  align-self: flex-start;
+  flex-direction: row;
 }
-.chat-message.from-me .bubble {
-  background: #a485ff;
-  color: white;
+.send-message {
+  height: 200px;
+  padding: 0 20px;
 }
-.avatar {
-  width: 32px;
-  height: 32px;
-  margin: 0 8px;
+.send-message .other-functions {
+  height: 40px;
+}
+.send-message .message-input-box {
+  height: 100px;
+}
+:deep(.el-textarea__inner) {
+  height: 100px;
+  color: #303133;
+  resize: none;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+
+  /* 隐藏滚动条 - 兼容 Webkit 浏览器 */
+  &::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  /* 隐藏滚动条 - Firefox */
+  scrollbar-width: none;
+
+  /* 隐藏滚动条 - IE, Edge */
+  -ms-overflow-style: none;
+}
+:deep(.el-textarea__inner:focus) {
+  box-shadow: none;
+}
+:deep(.el-textarea__inner:hover) {
+  box-shadow: none;
+}
+.send-message .send-message-btn {
+  height: 60px;
+  display: flex;
+  justify-content: end;
+  align-items: center;
 }
 </style>
