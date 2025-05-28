@@ -14,9 +14,9 @@ const emit = defineEmits(['selectItem'])
 const network = ref(false)
 const scrollRef = ref(null)
 
-onMounted(() => {
-  chatContactsList.resetAndLoad()
-  console.log('消息组件加载完毕，获取聊天记录')
+onMounted(async () => {
+  await chatContactsList.resetAndLoad()
+  console.log('联系人聊天列表：', chatContactsList.contactList)
 })
 
 /**

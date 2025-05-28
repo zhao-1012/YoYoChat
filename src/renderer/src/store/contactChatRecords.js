@@ -39,6 +39,17 @@ export const contactChatRecords = defineStore('contactChatRecords', {
       this.chatMap.set(contactId, [])
       this.loadingMap.set(contactId, false)
       this.finishedMap.set(contactId, false)
+    },
+
+    /**
+     * 添加新消息
+     * @param contactId
+     * @param message
+     */
+    addMessage(contactId, message) {
+      const oldList = this.chatMap.get(contactId) || []
+      this.chatMap.set(contactId, [...oldList, message])
     }
+
   }
 })

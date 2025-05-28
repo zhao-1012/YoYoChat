@@ -1,13 +1,17 @@
 import { ElNotification } from 'element-plus'
 import { notificationStore } from '../store/notification'
-import notifMp3  from '../assets/sounds/notify.mp3'
+import { chatContactsStore } from '../store/chatContacts'
+import { contactChatRecords } from '../store/contactChatRecords'
+import notifMp3 from '../assets/sounds/notify.mp3'
+import { getCurrentDateTime } from './dateTimeUtils'
 
 let socket = null
 let heartbeatInterval = null
 
 export function connectWebSocket(token) {
   const notifStore = notificationStore()
-
+  const contactChatListStore = chatContactsStore()
+  const contactChatRecordsStore = contactChatRecords()
   socket = new WebSocket('ws://localhost:8090/ws')
 
   socket.onopen = () => {
@@ -27,6 +31,7 @@ export function connectWebSocket(token) {
   socket.onmessage = (event) => {
     try {
       const msg = JSON.parse(event.data)
+      console.log('收到消息：', msg)
 
       switch (msg.type) {
         case 1001: // 好友请求
@@ -37,6 +42,12 @@ export function connectWebSocket(token) {
           break
         case 1003: //好友申请结果
           friendRequestResult(msg.data, notifStore)
+          break
+        case 2001: // 私聊消息
+          contactMessageHandler(msg.data, contactChatListStore, contactChatRecordsStore)
+          break
+        case 2002: //私聊消息回调
+          contactMessageCallback(msg.data, contactChatListStore, contactChatRecordsStore)
           break
         // 可扩展更多类型...
         case 9999: // 服务端心跳回复
@@ -59,6 +70,9 @@ export function connectWebSocket(token) {
   }
 }
 
+/**
+ * 开始心跳
+ */
 function startHeartbeat() {
   heartbeatInterval = setInterval(() => {
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -72,9 +86,63 @@ function startHeartbeat() {
   }, 30000) // 每 30 秒一次
 }
 
+/**
+ * 停止心跳
+ */
 function stopHeartbeat() {
   clearInterval(heartbeatInterval)
   heartbeatInterval = null
+}
+
+/**
+ * 发送消息
+ * @param message
+ */
+export function sendMessage(message) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(message)
+  } else {
+    console.warn('WebSocket 未连接，消息未发送')
+  }
+}
+
+/**
+ * 联系人消息
+ * @param data  消息数据
+ * @param contactChatListStore  联系人聊天列表 store
+ * @param contactChatRecordsStore 联系人聊天记录 store
+ */
+function contactMessageHandler(data, contactChatListStore, contactChatRecordsStore) {
+  console.log('收到消息：', data)
+  // 更新联系人聊天列表最新消息
+  contactChatListStore.updateLastMessage(data.fromUserId, data.content, data.contentType, data.sendTime)
+
+  // 更新聊天记录
+  contactChatRecordsStore.addMessage(data.fromUserId, data)
+
+  ElNotification({
+    title: '消息通知',
+    message: '收到一条联系人消息',
+    duration: 3000
+  })
+  playSound()
+}
+
+/**
+ * 联系人消息回调
+ * @param data  回调消息数据
+ * @param contactChatListStore  联系人聊天列表 store
+ * @param contactChatRecordsStore 联系人聊天记录 store
+ */
+function contactMessageCallback(data, contactChatListStore, contactChatRecordsStore) {
+  console.log('收到消息回调：', data)
+  // 收到消息回调时，更新联系人聊天列表最新消息，更新聊天记录
+
+  //更新联系人聊天列表最新消息
+  contactChatListStore.updateLastMessage(data.toUserId, data.content, data.contentType, data.sendTime)
+
+  // 更新聊天记录
+  contactChatRecordsStore.addMessage(data.toUserId, data)
 }
 
 /**
@@ -129,12 +197,4 @@ function playSound() {
   audio.play().catch(e => {
     console.warn('播放提示音失败：', e)
   })
-}
-
-export function sendMessage(message) {
-  if (socket && socket.readyState === WebSocket.OPEN) {
-    socket.send(message)
-  } else {
-    console.warn('WebSocket 未连接，消息未发送')
-  }
 }

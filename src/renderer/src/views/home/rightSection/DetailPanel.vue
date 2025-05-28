@@ -2,15 +2,19 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { userInfoStore } from '../../../store/userInfo'
 import { contactChatRecords } from '../../../store/contactChatRecords'
+import { chatContactsStore } from '../../../store/chatContacts'
 
 import { Loading } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { sendMessage } from '../../../utils/socket'
+import { getCurrentDateTime } from '../../../utils/dateTimeUtils'
 
 
 const props = defineProps(['item', 'viewType'])
 
 const userInfo = userInfoStore()
 const contactChatRecord = contactChatRecords()
+const chatContactsList = chatContactsStore()
 
 watch(
   () => [props.item, props.viewType],
@@ -44,6 +48,7 @@ const getContactChatRecords = async () => {
   const contactUserId = props.item?.info?.userId
   if (!contactUserId || contactChatRecord.finishedMap.get(contactUserId)) return
   await contactChatRecord.loadMessages(contactUserId, page.value)
+  console.log('用户', props.item.info.userId , '的聊天记录', contactChatRecord.chatMap.get(contactUserId))
   nextTick(() => scrollToBottom())
 }
 
@@ -58,6 +63,13 @@ function scrollToBottom() {
 }
 
 /**
+ * 监听消息更新，自动滚动
+ */
+watch(messages, () => {
+  scrollToBottom()
+})
+
+/**
  * 监听滚动触顶加载更多
  */
 function handleScroll({ scrollTop }) {
@@ -67,33 +79,35 @@ function handleScroll({ scrollTop }) {
   }
 }
 
-// 监听回车键发送消息
-const onKeyDown = (e) => {
-  if (e.key === 'Enter' && props.viewType === 'message') {
-    sendMsg()
-  }
-}
-
-// 移除监听器
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeyDown)
-})
-
 onMounted(() => {
   console.log('右侧组件加载完毕')
-  window.addEventListener('keydown', onKeyDown)
 })
 
+// 消息内容
 const inputMsg = ref('')
+/**
+ * 发送消息
+ */
 const sendMsg = () => {
-  if (inputMsg.value === null || inputMsg.value === '') {
+  if (!inputMsg.value.trim()) {
     ElMessage.error('消息为空')
     return
   }
-  ElMessage.success('发送消息：' + inputMsg.value)
+
+  const message = {
+    type: 'private',
+    fromId: userInfo.userInfo.id,
+    toId: props.item.info.userId,
+    content: inputMsg.value,
+    msgType: 0
+  }
+  // 发送给netty
+  sendMessage(JSON.stringify(message))
+  // 滚动条滚动到底部
+  scrollToBottom()
+
   inputMsg.value = ''
 }
-
 </script>
 
 <template>
@@ -110,12 +124,12 @@ const sendMsg = () => {
         <!-- 聊天记录部分 -->
         <div class="chat-box">
           <el-scrollbar height="374" ref="scrollRef" @scroll="handleScroll">
-            <div v-for="item in messages" :key="item.id" class="chat-message-item" :class="[item.fromUserId === userInfo.userInfo.id ? 'message-form-me' : 'message-form-other']">
+            <div v-for="msg in messages" :key="msg.id" class="chat-message-item" :class="[msg.fromUserId === userInfo.userInfo.id ? 'message-form-me' : 'message-form-other']">
               <div class="chat-user-message-avatar">
-                <img :src="item.fromUserId === userInfo.userInfo.id ? userInfo.userInfo.avatarUrl : item.avatarUrl" alt="error" />
+                <img :src="msg.fromUserId === userInfo.userInfo.id ? userInfo.userInfo.avatarUrl : item.info.avatarUrl" alt="error" />
               </div>
               <div class="chat-user-message-content">
-                <span>{{item.content}}</span>
+                <span>{{msg.content}}</span>
               </div>
             </div>
           </el-scrollbar>
@@ -123,10 +137,10 @@ const sendMsg = () => {
         <!-- 消息输入部分 -->
         <div class="send-message">
           <div class="other-functions">
-            <!-- TODO 功能区 -->
+            <!-- TODO 功能区 --><el-icon><Message /></el-icon>
           </div>
           <div class="message-input-box">
-            <el-input v-model="inputMsg" type="textarea" resize="none" />
+            <el-input v-model="inputMsg" type="textarea" resize="none" @keydown.enter="sendMsg" />
           </div>
           <div class="send-message-btn">
             <el-button type="primary" size="small" @click="sendMsg">发送</el-button>
